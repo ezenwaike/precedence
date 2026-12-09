@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+
+# Generated data and training outputs (the dataset card is committed)
+data/*
+!data/DATASET_CARD.md
+runs/
+results/
+wandb/
+trackio/
+
+# Secrets and local files
+.env
+.env.*
+.DS_Store
