@@ -1,0 +1,26 @@
+POLICY
+Check every rule. Among the rules whose conditions are ALL true, the one with the
+highest priority decides. If no rule matches, the decision is APPROVE with rule DEFAULT.
+
+[R01 | priority 4] If the account is less than 30 days old and the amount is over $900, DENY.
+[R02 | priority 9] If the customer tier is premium and the amount is under $5,000, APPROVE.
+[R03 | priority 7] If there were at least 6 transactions in the last 24 hours, ESCALATE.
+
+TRANSACTION
+merchant_category: electronics
+customer_tier: standard
+prior_disputes_90d: 0
+account_age_days: 12
+hour_of_day: 14
+channel: online
+region: REGION_A
+amount_24h_usd: 2100.00
+device_new: false
+ip_distance_km: 12
+amount_usd: 1240.50
+cart_item_count: 3
+txn_count_24h: 3
+loyalty_points: 820
+
+Think step by step inside <reasoning> tags, then answer inside <answer> tags as JSON:
+<answer>{"decision": "APPROVE|DENY|ESCALATE", "rule": "R01|...|DEFAULT"}</answer>

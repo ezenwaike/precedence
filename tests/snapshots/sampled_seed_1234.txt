@@ -1,0 +1,30 @@
+POLICY
+Check every rule. Among the rules whose conditions are ALL true, the one with the
+highest priority decides. If no rule matches, the decision is APPROVE with rule DEFAULT.
+
+[R01 | priority 15] If the merchant category is grocery, restaurants or gift_cards, DENY.
+[R02 | priority 5] If the region is not REGION_A and the IP distance is over 57 km, ESCALATE.
+[R03 | priority 6] If the customer tier is premium and the amount is under $4,800, APPROVE.
+[R04 | priority 3] If the device is new and the channel is online and the amount is over $54, DENY.
+[R05 | priority 12] If the amount plus the amount spent in the last 24 hours is over $7,100, ESCALATE.
+[R06 | priority 20] If the amount is over $390, DENY.
+
+TRANSACTION
+account_age_days: 5
+region: REGION_D
+statement_cycle_day: 17
+txn_count_24h: 11
+saved_payees: 4
+ip_distance_km: 2350
+channel: phone
+amount_usd: 87.25
+session_duration_s: 310
+hour_of_day: 3
+prior_disputes_90d: 0
+merchant_category: gift_cards
+amount_24h_usd: 0.00
+device_new: true
+customer_tier: premium
+
+Think step by step inside <reasoning> tags, then answer inside <answer> tags as JSON:
+<answer>{"decision": "APPROVE|DENY|ESCALATE", "rule": "R01|...|DEFAULT"}</answer>
