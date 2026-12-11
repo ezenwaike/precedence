@@ -124,7 +124,11 @@ Supported operators: `lt`, `le`, `gt`, `ge`, `eq`, `ne`, `in`, `not_in`, `betwee
 | F9 Trusted override | tier is premium and amount under Y | APPROVE (high priority) |
 | F10 Cumulative | amount plus 24h amount over L | ESCALATE |
 
-Each family is a template with sampled parameters. A policy samples k rules (k from 2 to 8 in training), assigns distinct priorities, and numbers the rules R01 to Rk in random order, so the ID carries no information.
+Each family is a template with sampled parameters. A rule takes its family's typical action 70% of the time and the other blocking action (DENY or ESCALATE) otherwise; F1 splits DENY and ESCALATE evenly, and F9 always approves. A policy samples k rules (k from 2 to 8 in training), assigns distinct priorities, and numbers the rules R01 to Rk in random order, so the ID carries no information.
+
+A family may appear up to 3 times in one policy, but no two rules may have identical conditions. Repeats are required: with F8 and one family of each held-out pair excluded, a training policy can draw on at most 6 families, but k goes up to 8. Family choice is weighted so every family appears about equally often in training.
+
+F9's "high priority" means it outranks each other rule with probability 0.75, at every policy length, never always. Where an F9 rule matches, a higher-priority rule decides in at least 25% of examples, so "F9 matched, so APPROVE" is not a reliable shortcut.
 
 ### Engine semantics
 
@@ -172,6 +176,10 @@ All data comes from one command, `make data SEED=1234`, and the same seed must p
 - **Label balance:** use rejection sampling to target about 35% APPROVE, 35% DENY and 30% ESCALATE, with `DEFAULT` deciding about 15% of cases. This makes "always answer X" score poorly.
 - **Conflict control:** record `n_matched` (0, 1, 2, 3 or more) and keep at least 30% of examples at 2 or more matched rules, so priority resolution is actually tested.
 - **Dedup:** hash every (policy, transaction) pair and assert there are no duplicates across splits.
+- **Boundaries:** a quarter of near-threshold values land exactly on the threshold or one unit (a cent, a day, an hour) away, where "over" and "at least" differ.
+- **Distractors:** each distractor field has a plausible range (for example `statement_cycle_day` 1 to 28), so it cannot be spotted by an odd value.
+
+Every number above lives in `configs/data.yaml`; `DATASET_CARD.md` reports the realized shares per split.
 
 ### Splits
 
@@ -185,7 +193,18 @@ All data comes from one command, `make data SEED=1234`, and the same seed must p
 | test-OOD-family | 1,000 | Family F8 never appears in train | Applying a rule type never seen in training |
 | test-OOD-length | 1,000 | Policies with 9 to 12 rules (train uses 2 to 8) | Scaling to longer policies |
 
-For the OOD-combo split, both families in a held-out pair must also be in the matched set in at least half of the examples, so the model actually has to resolve them against each other.
+Each held-out test differs from training in exactly one way, so a drop in accuracy has one cause:
+
+| Split | Rules (k) | Contains F8 | Contains a held-out pair |
+| --- | --- | --- | --- |
+| train-SFT, train-GRPO, val, test-ID | 2 to 8 | no | no |
+| test-OOD-combo | 2 to 8 | no | exactly one |
+| test-OOD-family | 2 to 8 | yes | no |
+| test-OOD-length | 9 to 12 | no | no |
+
+For the OOD-combo split, both families in a held-out pair must also be in the matched set in at least half of the examples, so the model actually has to resolve them against each other. Likewise, in the OOD-family split an F8 rule matches in at least half of the examples, so the unseen rule actually matters.
+
+Two things cannot be held fixed, and the analysis accounts for them. F8 brings a new field (`hour_of_day`) and a new operator (`between`) along with the new family. Longer policies and the combo split have more matched rules than training, so their accuracy is compared with test-ID at the same `n_matched`.
 
 ### Record format (JSONL)
 
@@ -197,6 +216,8 @@ For the OOD-combo split, both families in a held-out pair must also be in the ma
  "gold": {"decision": "DENY", "rule": "R01", "matched": ["R01"]},
  "meta": {"k": 3, "n_matched": 1, "families": ["F5", "F9", "F3"], "near_threshold": true, "n_distractors": 2}}
 ```
+
+train-SFT records also carry `completion`: the gold reasoning and answer.
 
 SFT targets use a fixed template generated from the engine trace, for example: "R01: account\_age\_days 12 < 30 true; amount 1240.50 > 900 true → matches. R02: customer\_tier standard ≠ premium → no match. … Highest-priority match: R01 → DENY."
 

@@ -1,4 +1,6 @@
-.PHONY: install test lint fmt
+SEED ?= 1234
+
+.PHONY: install test lint fmt data
 
 install:
 	uv sync
@@ -13,3 +15,6 @@ lint:
 fmt:
 	uv run ruff format .
 	uv run ruff check --fix .
+
+data:
+	uv run python -m precedence.splits.build --config configs/data.yaml --seed $(SEED)

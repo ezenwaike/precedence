@@ -5,6 +5,7 @@ description = "Synthetic RL environment: a small LLM decides transactions under 
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "pydantic>=2.7",
+    "pyyaml>=6",
 ]
 
 [dependency-groups]
