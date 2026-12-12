@@ -235,10 +235,11 @@ Here d is the predicted decision, r the cited rule, and d\* and r\* the engine's
 
 ### Parsing rules
 
-- Exactly one `<answer>...</answer>` block, containing valid JSON with the keys `decision` and `rule`. Zero blocks or more than one scores 0, which blocks hedging across several answers.
+- Exactly one `<answer>...</answer>` block, containing a JSON object with exactly the keys `decision` and `rule`. Zero blocks or more than one scores 0, which blocks hedging across several answers.
 - `decision` must be one of APPROVE, DENY or ESCALATE.
 - `rule` must be an ID that exists in this policy, or `DEFAULT`. Citing a made-up rule scores 0.
 - A completion cut off at the token limit without a closing tag scores 0.
+- Capital letters and surrounding spaces in `decision` and `rule` are forgiven ("deny" counts as DENY, "r01" as R01), and every scored answer records whether this happened, so its rate can be reported. Nothing else is normalized: "Denied" or "R1" scores 0. Strict casing would lower the untrained baselines for a reason unrelated to rule-following, and forgiving case cannot turn a wrong answer into a right one.
 
 ### Hacking guards and monitors
 
