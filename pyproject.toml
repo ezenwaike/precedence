@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Synthetic RL environment: a small LLM decides transactions under a generated policy, scored by a deterministic rules engine."
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "numpy>=1.26",
     "pydantic>=2.7",
     "pyyaml>=6",
 ]
@@ -31,3 +32,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # so tests can import eval/

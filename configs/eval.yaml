@@ -1,0 +1,31 @@
+# Evaluation settings for `make eval MODEL=... SPLIT=...` (see SPEC.md, "Evaluation").
+# Every condition (B0 to B3) is scored with these same settings.
+
+data_dir: data
+results_dir: results
+
+generation:
+  temperature: 0.0      # greedy
+  max_new_tokens: 512   # the same cap as training
+  seed: 0
+
+# Passed to vLLM's LLM(...). max_lora_rank is only used when scoring a LoRA adapter.
+vllm:
+  dtype: bfloat16
+  max_model_len: 8192   # room for 3 solved examples, a 12-rule prompt and 512 new tokens
+  gpu_memory_utilization: 0.85
+  max_lora_rank: 64     # at least the largest adapter rank (GRPO 32, SFT 16)
+
+# Extra chat-template options, e.g. {enable_thinking: false} for a model with a thinking mode.
+chat_template_kwargs: {}
+
+# --few-shot N: N solved examples from this training split, one per decision in turn,
+# the same ones for every example in the run.
+few_shot:
+  source: train_sft
+  seed: 0
+
+bootstrap:
+  resamples: 1000
+  ci: 0.95
+  seed: 0

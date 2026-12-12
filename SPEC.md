@@ -331,10 +331,12 @@ The headline number is decision accuracy on each test split, reported with a 95%
 | Rule accuracy | Share where the cited rule matches the engine's deciding rule |
 | Exact match | Decision and rule both correct |
 | Format-valid rate | Share that parse under the reward's rules |
-| Macro-F1 | Average F1 over APPROVE, DENY and ESCALATE |
-| Grounded-citation rate | Share where the cited rule is actually in the engine's matched set |
+| Macro-F1 | Average F1 over APPROVE, DENY and ESCALATE; an unparsed answer counts as a miss, and a class that is neither gold nor predicted is left out |
+| Grounded-citation rate | Share of parsed answers whose cited rule is actually in the engine's matched set (DEFAULT counts when no rule matches) |
 | OOD gap | test-ID accuracy minus OOD-split accuracy, per condition |
 | Mean completion length | Tokens, to spot degenerate or rambling output |
+| Truncation rate | Share cut off at the 512-token limit |
+| Normalization rate | Share of parsed answers whose case or spaces had to be fixed |
 
 Break every metric down by `k` (rule count), `n_matched` (0, 1, 2, 3 or more), near-threshold vs not, and rule family of the deciding rule.
 
@@ -343,7 +345,13 @@ Break every metric down by `k` (rule count), `n_matched` (0, 1, 2, 3 or more), n
 - **Confidence intervals:** 1,000 bootstrap resamples per metric per split.
 - **Across seeds:** report mean and standard deviation; the headline uses the mean.
 - **Head-to-head (SFT vs GRPO):** paired bootstrap on the same test items, plus McNemar's test on decision correctness.
-- **No test peeking:** test splits are scored once, after all checkpoints are frozen.
+- **No test peeking:** test splits are scored once, after all checkpoints are frozen. The eval script refuses a test split without `--final`.
+
+### Eval harness
+
+- `make eval MODEL=... SPLIT=...` runs `eval/run_eval.py` with `configs/eval.yaml`. It writes `results/<run>/<split>.jsonl`, one scored row per example with the raw completion, and adds the split to `results/<run>/metrics.json` along with the model, adapter, settings, git commit and package versions.
+- **3-shot (B1):** 3 solved train-SFT examples, one per decision, given as earlier chat turns before the question. The same 3 are used for every example in a run, chosen by the seed in `configs/eval.yaml`.
+- Only generation needs the GPU. `--rescore` recomputes every score and metric from saved completions on a laptop.
 
 ### Figures
 
