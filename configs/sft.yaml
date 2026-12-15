@@ -1,0 +1,32 @@
+# SFT baseline B2 (SPEC.md, "SFT config"): `make sft TRAIN_SEED=1`.
+# Everything under `trainer` goes straight to TRL's SFTConfig. The full resolved config,
+# TRL defaults included, is saved to runs/<name>/run.json.
+
+model: Qwen/Qwen2.5-1.5B-Instruct
+data_dir: data
+train_split: train_sft
+runs_dir: runs
+seed: 1
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: all-linear
+
+trainer:
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_steps: 0.03                 # under 1 means a share of steps: 3% warmup
+  num_train_epochs: 1
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 4     # effective batch 32 sequences
+  max_length: 1536
+  # Prompt-completion data: TRL puts the loss on completion tokens only by default.
+  bf16: true
+  gradient_checkpointing: true
+  model_init_kwargs: {dtype: bfloat16}
+  logging_steps: 5
+  save_strategy: steps
+  save_steps: 100
+  report_to: none                    # logs go to runs/<name>/log_history.json

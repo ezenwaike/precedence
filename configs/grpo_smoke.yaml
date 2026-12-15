@@ -1,0 +1,42 @@
+# GRPO smoke test: the 0.5B model for 20 steps, to prove the whole loop runs (generation,
+# rewards, monitors, eval, checkpoints) and to time a step before any long run.
+# Same settings as grpo.yaml except where marked. Run: make grpo CONFIG=configs/grpo_smoke.yaml
+
+model: Qwen/Qwen2.5-0.5B-Instruct    # smoke: 0.5B
+data_dir: data
+train_split: train_grpo
+eval_split: val
+eval_examples: 32                    # smoke: small eval
+runs_dir: runs
+seed: 1
+
+lora:
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  target_modules: all-linear
+
+trainer:
+  learning_rate: 1.0e-5
+  lr_scheduler_type: constant_with_warmup
+  warmup_steps: 10
+  max_steps: 20                      # smoke: 20 steps
+  num_generations: 8
+  per_device_train_batch_size: 16
+  gradient_accumulation_steps: 8
+  max_completion_length: 512
+  temperature: 1.0
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.3
+  vllm_max_model_length: 2048
+  bf16: true
+  gradient_checkpointing: true
+  model_init_kwargs: {dtype: bfloat16}
+  logging_steps: 1                   # smoke: every step
+  eval_strategy: steps
+  eval_steps: 10                     # smoke: eval twice
+  per_device_eval_batch_size: 16
+  save_strategy: steps
+  save_steps: 10                     # smoke: save twice
+  report_to: none

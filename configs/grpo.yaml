@@ -1,0 +1,44 @@
+# GRPO, the main condition B3 (SPEC.md, "GRPO config"): `make grpo TRAIN_SEED=1`.
+# Everything under `trainer` goes straight to TRL's GRPOConfig. Reward weights are not set
+# here: they are fixed in precedence/reward/reward.py. Settings the spec leaves to TRL
+# (beta, loss_type, scale_rewards) keep TRL's defaults; the resolved values are saved to
+# runs/<name>/run.json.
+
+model: Qwen/Qwen2.5-1.5B-Instruct
+data_dir: data
+train_split: train_grpo
+eval_split: val
+eval_examples: 200                   # monitor during training; checkpoints are picked later
+runs_dir: runs
+seed: 1
+
+lora:
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  target_modules: all-linear
+
+trainer:
+  learning_rate: 1.0e-5
+  lr_scheduler_type: constant_with_warmup
+  warmup_steps: 10
+  max_steps: 400
+  num_generations: 8
+  per_device_train_batch_size: 16    # completions per micro-batch
+  gradient_accumulation_steps: 8     # 16 x 8 = 128 completions = 16 prompts x 8 per step
+  max_completion_length: 512
+  temperature: 1.0
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.3
+  vllm_max_model_length: 2048        # prompts are under 700 tokens, plus 512 new
+  bf16: true
+  gradient_checkpointing: true
+  model_init_kwargs: {dtype: bfloat16}
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 50
+  per_device_eval_batch_size: 16
+  save_strategy: steps
+  save_steps: 50
+  report_to: none                    # logs go to runs/<name>/log_history.json

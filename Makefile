@@ -1,8 +1,9 @@
 SEED ?= 1234
 SPLIT ?= val
 SHOTS ?= 0
+TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval
+.PHONY: install test lint fmt data eval sft grpo
 
 install:
 	uv sync
@@ -28,3 +29,13 @@ eval:
 		--few-shot $(SHOTS) $(if $(MODEL),--model $(MODEL)) $(if $(ADAPTER),--adapter $(ADAPTER)) \
 		$(if $(RUN),--run $(RUN)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(RESCORE),--rescore) \
 		$(if $(FINAL),--final)
+
+# make sft|grpo [TRAIN_SEED=1] [CONFIG=configs/grpo_smoke.yaml] [NAME=run] [SET="k=v ..."]
+TRAIN_ARGS = --seed $(TRAIN_SEED) $(if $(CONFIG),--config $(CONFIG)) $(if $(NAME),--name $(NAME)) \
+	$(foreach kv,$(SET),--set $(kv))
+
+sft:
+	uv run python -m train.sft $(TRAIN_ARGS)
+
+grpo:
+	uv run python -m train.grpo $(TRAIN_ARGS)
