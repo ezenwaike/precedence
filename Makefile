@@ -3,7 +3,7 @@ SPLIT ?= val
 SHOTS ?= 0
 TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval sft grpo select
+.PHONY: install test lint fmt data eval sft grpo select compare
 
 install:
 	uv sync
@@ -43,3 +43,7 @@ grpo:
 # make select RUN_DIR=runs/grpo-seed1 [LIMIT=200]: score every checkpoint on val, pick one
 select:
 	uv run python -m eval.select_checkpoint --run-dir $(RUN_DIR) $(if $(LIMIT),--limit $(LIMIT))
+
+# make compare: final table, OOD gaps and paired tests from configs/compare.yaml
+compare:
+	uv run python -m eval.compare --config configs/compare.yaml
