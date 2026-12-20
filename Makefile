@@ -3,7 +3,7 @@ SPLIT ?= val
 SHOTS ?= 0
 TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval sft grpo
+.PHONY: install test lint fmt data eval sft grpo select
 
 install:
 	uv sync
@@ -39,3 +39,7 @@ sft:
 
 grpo:
 	uv run python -m train.grpo $(TRAIN_ARGS)
+
+# make select RUN_DIR=runs/grpo-seed1 [LIMIT=200]: score every checkpoint on val, pick one
+select:
+	uv run python -m eval.select_checkpoint --run-dir $(RUN_DIR) $(if $(LIMIT),--limit $(LIMIT))
