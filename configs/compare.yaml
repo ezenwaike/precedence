@@ -7,6 +7,8 @@
 
 results_dir: results
 out_dir: results/compare
+runs_dir: runs                    # training logs, for figures 3 and 4
+figures_dir: results/figures
 splits: [test_id, test_ood_combo, test_ood_family, test_ood_length]
 id_split: test_id
 length_splits: [test_id, test_ood_length]   # rule counts 2-8 and 9-12, for the H3 slope
@@ -16,6 +18,9 @@ conditions:
   B1: {runs: [Qwen2.5-1.5B-Instruct-3shot]}
   B2: {runs: [sft-seed1, sft-seed2], trained: true}
   B3: {runs: [grpo-seed1, grpo-seed2], trained: true}
+
+labels: {B0: Zero-shot, B1: 3-shot, B2: SFT, B3: GRPO}
+dynamics_condition: B3            # whose training logs figures 3 and 4 show
 
 # Paired comparisons on the same test items, first minus second.
 head_to_head:

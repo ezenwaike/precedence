@@ -3,7 +3,7 @@ SPLIT ?= val
 SHOTS ?= 0
 TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval sft grpo select compare
+.PHONY: install test lint fmt data eval sft grpo select compare plots
 
 install:
 	uv sync
@@ -47,3 +47,7 @@ select:
 # make compare: final table, OOD gaps and paired tests from configs/compare.yaml
 compare:
 	uv run python -m eval.compare --config configs/compare.yaml
+
+# make plots: the four figures (PNG + CSV of the plotted numbers), after make compare
+plots:
+	uv run python -m eval.plots --config configs/compare.yaml
