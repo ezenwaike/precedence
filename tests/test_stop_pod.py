@@ -15,8 +15,10 @@ def run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     curl = bin_dir / "curl"
-    # The fake curl records each argument on its own line.
-    curl.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path / "args"}\n')
+    # The fake curl records each argument on its own line, and what it reads on stdin.
+    curl.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path / "args"}\ncat > {tmp_path / "stdin"}\n'
+    )
     curl.chmod(0o755)
     base = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "RUNPOD_KEY_FILE": str(tmp_path / "key")}
     full = {k: v for k, v in os.environ.items() if k != "RUNPOD_POD_ID"} | base | env
@@ -30,7 +32,10 @@ def test_terminates_this_pod_with_the_key_from_its_file(tmp_path):
     args = (tmp_path / "args").read_text().splitlines()
     body = json.loads(args[args.index("-d") + 1])  # the request body is valid JSON
     assert body == {"query": 'mutation { podTerminate(input: {podId: "pod123"}) }'}
-    assert args[-1] == "https://api.runpod.io/graphql?api_key=secret-key"
+    assert "--config" in args and args[args.index("--config") + 1] == "-"
+    assert not any("secret-key" in a for a in args)  # never in the process list
+    stdin = (tmp_path / "stdin").read_text()
+    assert stdin == 'url = "https://api.runpod.io/graphql?api_key=secret-key"\n'
 
 
 def test_fails_without_a_pod_id(tmp_path):

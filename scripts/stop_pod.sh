@@ -13,6 +13,7 @@ KEY_FILE="${RUNPOD_KEY_FILE:-/root/.rpkey}"
 [ -s "$KEY_FILE" ] || { echo "stop_pod: no API key in $KEY_FILE" >&2; exit 1; }
 KEY=$(cat "$KEY_FILE")
 QUERY="{\"query\":\"mutation { podTerminate(input: {podId: \\\"$RUNPOD_POD_ID\\\"}) }\"}"
-curl -sS -H "Content-Type: application/json" -d "$QUERY" \
-  "https://api.runpod.io/graphql?api_key=$KEY"
+# The URL (with the key) reaches curl on stdin, so the key never shows in the process list.
+printf 'url = "https://api.runpod.io/graphql?api_key=%s"\n' "$KEY" \
+  | curl -sS --config - -H "Content-Type: application/json" -d "$QUERY"
 echo
