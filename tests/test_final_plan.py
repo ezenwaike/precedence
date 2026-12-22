@@ -177,3 +177,23 @@ def test_real_mode_runs_every_job_even_if_a_job_reads_stdin(config, tmp_path):
     assert len(ran) == len(plan(config)) + 3  # every eval, then compare, plots and lenient
     assert ran[0].startswith("--signal=INT --kill-after=10m 1h make eval")
     assert (tmp_path / "b.tgz").exists()
+
+
+def test_bundle_is_written_outside_every_folder_it_packs(config, tmp_path):
+    """tar fails when a folder changes as it reads it, as one holding the bundle does."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    tar_args = tmp_path / "tar_args.txt"
+    for name, body in {"timeout": "true", "tar": f'printf "%s\\n" "$@" > {tar_args}'}.items():
+        (bin_dir / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k != "BUNDLE"}
+    env |= {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    path = tmp_path / "compare.yaml"
+    path.write_text(yaml.safe_dump(config))
+    env |= {"CONFIG": str(path), "LOGS": str(tmp_path / "logs"), "PYTHON": sys.executable}
+    subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+    args = tar_args.read_text().splitlines()
+    bundle, packed = args[1], [a.split("/")[0] for a in args[2:]]
+    assert packed[:2] == ["results", "logs"]
+    assert bundle.split("/")[0] not in packed

@@ -16,7 +16,8 @@ cd "$(dirname "$0")/.."
 
 CONFIG="${CONFIG:-configs/compare.yaml}"
 LOGS="${LOGS:-logs/final_eval}"
-BUNDLE="${BUNDLE:-results/final_bundle.tar.gz}"
+# Outside every folder it packs: tar fails on a folder that changes while it reads it.
+BUNDLE="${BUNDLE:-final_bundle.tar.gz}"
 PYTHON="${PYTHON:-uv run python}"
 STATUS="$LOGS/status.txt"
 mkdir -p "$LOGS"
@@ -71,7 +72,7 @@ fi
 if [[ -n "${DRY_RUN:-}" ]]; then
   log "[dry run] would bundle results, logs and training logs into $BUNDLE"
 else
-  tar czf "$BUNDLE" --exclude="$BUNDLE" results logs runs/*/log_history.json runs/*/run.json \
+  tar czf "$BUNDLE" results logs runs/*/log_history.json runs/*/run.json \
     && log "bundled into $BUNDLE ($(du -h "$BUNDLE" | cut -f1))" \
     || { log "bundle failed"; failed+=" bundle"; }
 fi
