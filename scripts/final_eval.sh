@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # The final eval, unattended: every condition in configs/compare.yaml on every test split,
-# then the comparison and the figures. Run only once every checkpoint is frozen, from the
-# repo root, inside tmux, after scripts/setup_gpu.sh, under the auto-shutdown timer, e.g.:
-#   GRACE_MIN=2 scripts/gpu_session.sh run 6 -- scripts/final_eval.sh
+# then the comparison, the figures and the lenient zero-shot reading. Run only once every
+# checkpoint is frozen, from the repo root, inside tmux, after scripts/setup_gpu.sh, under
+# the auto-shutdown timer, e.g.:
+#   STOP_CMD=$PWD/scripts/stop_pod.sh GRACE_MIN=30 scripts/gpu_session.sh run 6 -- scripts/final_eval.sh
 #
 # The job list comes from eval/final_plan.py: trained runs at their chosen checkpoints, then
 # the base model. Splits already scored are skipped, so after a failure it can be rerun.
 # Each job writes logs/final_eval/<job>.log; status.txt records every start, end and exit
-# code. A failed job never stops the rest; compare and plots run only if every eval passed.
-# Then everything needed off the machine goes into one file, $BUNDLE.
+# code. A failed job never stops the rest; compare, plots and lenient run only if every
+# eval passed. Then everything needed off the machine goes into one file, $BUNDLE.
 # DRY_RUN=1 echoes the jobs instead of running them (DRY_FAIL=<job> makes that one fail).
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -57,11 +58,12 @@ while IFS=$'\t' read -r name cmd; do
 done <<<"$plan"
 
 if [[ -n "$failed" ]]; then
-  log "eval job(s) failed, so compare and plots were skipped:$failed"
+  log "eval job(s) failed, so compare, plots and lenient were skipped:$failed"
   log "rerun this script to retry them; finished splits are skipped"
 else
   job compare 30m make compare || failed+=" compare"
   job plots 30m make plots || failed+=" plots"
+  job lenient 30m make lenient || failed+=" lenient"
 fi
 
 # One file to copy off the machine: every result and log, plus the training logs the

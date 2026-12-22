@@ -3,7 +3,7 @@ SPLIT ?= val
 SHOTS ?= 0
 TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval sft grpo select compare plots
+.PHONY: install test lint fmt data eval sft grpo select compare plots lenient
 
 install:
 	uv sync
@@ -51,3 +51,7 @@ compare:
 # make plots: the four figures (PNG + CSV of the plotted numbers), after make compare
 plots:
 	uv run python -m eval.plots --config configs/compare.yaml
+
+# make lenient: second, labeled reading of the zero-shot answers (JSON without tags)
+lenient:
+	uv run python -m eval.lenient --config configs/compare.yaml

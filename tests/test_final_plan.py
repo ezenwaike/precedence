@@ -125,7 +125,7 @@ def run_script(config: dict, tmp_path: Path, **env: str) -> subprocess.Completed
     return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
 
 
-def test_script_runs_every_job_then_compare_and_plots(config, tmp_path):
+def test_script_runs_every_job_then_compare_plots_and_lenient(config, tmp_path):
     out = run_script(config, tmp_path)
     assert out.returncode == 0, out.stdout + out.stderr
     status = (tmp_path / "logs" / "status.txt").read_text()
@@ -133,6 +133,7 @@ def test_script_runs_every_job_then_compare_and_plots(config, tmp_path):
     assert ends == [f"{j.name}: exit 0" for j in plan(config)] + [
         "compare: exit 0",
         "plots: exit 0",
+        "lenient: exit 0",
     ]
     assert "every job passed" in status
 
@@ -143,6 +144,7 @@ def test_script_skips_compare_after_a_failed_eval_but_runs_the_rest(config, tmp_
     status = (tmp_path / "logs" / "status.txt").read_text()
     assert "Base-3shot-test_ood_combo: exit 0" in status  # later jobs still ran
     assert "start compare" not in status
+    assert "start lenient" not in status
     assert "failed: grpo-seed1-checkpoint-350-test_id" in status
 
 
@@ -172,6 +174,6 @@ def test_real_mode_runs_every_job_even_if_a_job_reads_stdin(config, tmp_path):
     out = run_script(config, tmp_path, DRY_RUN="", **env)
     assert out.returncode == 0, out.stdout + out.stderr
     ran = calls.read_text().splitlines()
-    assert len(ran) == len(plan(config)) + 2  # every eval, then compare and plots
+    assert len(ran) == len(plan(config)) + 3  # every eval, then compare, plots and lenient
     assert ran[0].startswith("--signal=INT --kill-after=10m 1h make eval")
     assert (tmp_path / "b.tgz").exists()
