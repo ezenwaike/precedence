@@ -37,3 +37,12 @@ bootstrap:
   resamples: 1000
   ci: 0.95
   seed: 0
+
+# Failure analysis (SPEC.md, "Failure analysis"): `make failures` samples errors per
+# condition from the OOD splits with a first-pass label; check every label by hand in
+# review.csv, then `make failure-table` counts them.
+failures:
+  data_dir: data
+  out_dir: results/failures
+  per_condition: 50
+  seed: 0

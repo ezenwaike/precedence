@@ -3,7 +3,7 @@ SPLIT ?= val
 SHOTS ?= 0
 TRAIN_SEED ?= 1
 
-.PHONY: install test lint fmt data eval sft grpo select compare plots lenient
+.PHONY: install test lint fmt data eval sft grpo select compare plots lenient failures failure-table
 
 install:
 	uv sync
@@ -55,3 +55,11 @@ plots:
 # make lenient: second, labeled reading of the zero-shot answers (JSON without tags)
 lenient:
 	uv run python -m eval.lenient --config configs/compare.yaml
+
+# make failures: sample OOD errors w/ a first-pass label (review.csv); check every label by
+# hand, then make failure-table counts them
+failures:
+	uv run python -m eval.failures --config configs/compare.yaml $(if $(FORCE),--force)
+
+failure-table:
+	uv run python -m eval.failures --config configs/compare.yaml --table
