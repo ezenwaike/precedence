@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Reproduce Precedence from a fresh clone. Three levels; each one runs the checks before it.
+#
+#   scripts/reproduce.sh                     any machine, no GPU, about 3 minutes
+#       Installs the pinned packages (uv.lock), runs lint and the tests, rebuilds the data
+#       and checks it matches the committed dataset card (same checksums).
+#
+#   scripts/reproduce.sh --from-bundle FILE  any machine, no GPU, about 5 minutes
+#       Unpacks the model outputs saved by the final eval (scripts/final_eval.sh writes
+#       final_bundle.tar.gz), rescores every saved completion with this repo's parser and
+#       the rebuilt data, then rebuilds the results table, the figures and the lenient
+#       reading. Fails if any figure's numbers differ from the committed ones.
+#
+#   scripts/reproduce.sh --gpu               Linux and one 80 GB GPU, about 6 hours
+#       Trains and evaluates everything: scripts/setup_gpu.sh, scripts/run_all.sh (both
+#       baselines on val, SFT and GRPO with 2 seeds each, a checkpoint picked on val), then
+#       scripts/final_eval.sh (every test split, the table, the figures). Run it inside tmux.
+#       GPU training is not bit-for-bit deterministic, so retrained numbers land close to
+#       the reported ones rather than exactly on them.
+#
+# The failure table is not rebuilt: it counts labels checked by hand
+# (results/failures/review.csv), which no script can redo.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+usage() {
+  echo "usage: scripts/reproduce.sh [--from-bundle FILE | --gpu]" >&2
+  echo "       (no option: install, lint, tests and the data check only)" >&2
+}
+
+mode=checks bundle=""
+case "${1:-}" in
+  "") ;;
+  --from-bundle)
+    mode=bundle bundle="${2:-}"
+    [[ -n "$bundle" ]] || { usage; exit 2; }
+    [[ -f "$bundle" ]] || { echo "reproduce: no such file: $bundle" >&2; exit 1; }
+    bundle="$(cd "$(dirname "$bundle")" && pwd)/$(basename "$bundle")"
+    ;;
+  --gpu) mode=gpu ;;
+  -h | --help) usage; exit 0 ;;
+  *) usage; exit 2 ;;
+esac
+
+say() { echo "reproduce: $*"; }
+
+if [[ "$mode" == bundle ]] && compgen -G "results/*/metrics.json" >/dev/null; then
+  echo "reproduce: results/ already holds model outputs; unpack the bundle in a fresh clone" >&2
+  exit 1
+fi
+command -v uv >/dev/null || { echo "reproduce: needs uv: https://docs.astral.sh/uv/" >&2; exit 1; }
+
+say "installing the pinned packages"
+uv sync --locked
+say "lint and tests"
+make lint
+make test
+say "rebuilding the data (seed 1234)"
+make data SEED=1234
+if ! git diff --quiet -- data/DATASET_CARD.md; then
+  echo "reproduce: the rebuilt data differs from the committed dataset card" >&2
+  git diff --stat -- data/DATASET_CARD.md >&2
+  exit 1
+fi
+say "data matches the committed dataset card"
+
+if [[ "$mode" == bundle ]]; then
+  say "unpacking $bundle"
+  # Only the model outputs and training logs: the tables and figures are rebuilt below, and
+  # the committed figures stay in place to compare against.
+  tar xzf "$bundle" --exclude 'results/compare' --exclude 'results/figures' \
+    --exclude 'results/failures' --exclude '*.tar.gz'
+  n=0
+  while IFS= read -r rows; do
+    run="${rows#results/}" && run="${run%/*}"
+    split="$(basename "$rows" .jsonl)"
+    make eval RUN="$run" SPLIT="$split" RESCORE=1 FINAL=1 >/dev/null
+    n=$((n + 1))
+  done < <(find results -mindepth 2 -name 'test_*.jsonl' | sort)
+  (( n > 0 )) || { echo "reproduce: the bundle holds no test results" >&2; exit 1; }
+  say "rescored $n test result files"
+  make compare plots lenient
+  if ! git diff --quiet -- 'results/figures/*.csv'; then
+    echo "reproduce: the rebuilt figure numbers differ from the committed ones" >&2
+    git diff --stat -- 'results/figures/*.csv' >&2
+    exit 1
+  fi
+  say "done: every figure's numbers match the committed ones (results/compare/RESULTS.md)"
+elif [[ "$mode" == gpu ]]; then
+  scripts/setup_gpu.sh
+  scripts/run_all.sh
+  scripts/final_eval.sh
+  say "done: results/compare/RESULTS.md and results/figures/"
+else
+  say "done. For the reported numbers: --from-bundle FILE (no GPU) or --gpu (retrains)"
+fi
