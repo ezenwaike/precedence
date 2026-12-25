@@ -82,6 +82,23 @@ def test_tampered_bundle_is_refused_before_anything_runs(tmp_path, files, links,
     assert sorted(p.name for p in (tmp_path / "repo").iterdir()) == ["scripts"]  # untouched
 
 
+def test_well_formed_bundle_that_is_not_the_published_one_is_refused(tmp_path):
+    script = fake_repo(tmp_path)
+    bundle = make_bundle(tmp_path / "bundle.tar.gz", GOOD)
+    out = run("--from-bundle", str(bundle), script=script)
+    assert out.returncode == 1
+    assert "not the published bundle" in out.stderr
+    assert sorted(p.name for p in (tmp_path / "repo").iterdir()) == ["scripts"]  # untouched
+
+
+def test_published_bundle_checksum_is_pinned():
+    # One full SHA-256: a truncated or mistyped pin would refuse even the real bundle.
+    lines = [x for x in SCRIPT.read_text().splitlines() if x.startswith("BUNDLE_SHA256=")]
+    assert len(lines) == 1
+    value = lines[0].split("=", 1)[1]
+    assert len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
 def test_bundle_refused_when_results_already_hold_outputs(tmp_path):
     # The script in a fake repo whose results/ already holds a scored run.
     script = fake_repo(tmp_path)

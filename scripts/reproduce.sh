@@ -6,10 +6,11 @@
 #       and checks it matches the committed dataset card (same checksums).
 #
 #   scripts/reproduce.sh --from-bundle FILE  any machine, no GPU, about 5 minutes
-#       Unpacks the model outputs saved by the final eval (scripts/final_eval.sh writes
-#       final_bundle.tar.gz), rescores every saved completion with this repo's parser and
+#       Unpacks the model outputs saved by the final eval (final_bundle.tar.gz, attached to
+#       the v1.0 release), rescores every saved completion with this repo's parser and
 #       the rebuilt data, then rebuilds the results table, the figures and the lenient
-#       reading. Fails if any figure's numbers differ from the committed ones.
+#       reading. Refuses any file but the published bundle (its SHA-256 is pinned below).
+#       Fails if any figure's numbers differ from the committed ones.
 #
 #   scripts/reproduce.sh --gpu               Linux and one 80 GB GPU, about 6 hours
 #       Trains and evaluates everything: scripts/setup_gpu.sh, scripts/run_all.sh (both
@@ -22,6 +23,9 @@
 # (results/failures/review.csv), which no script can redo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# SHA-256 of final_bundle.tar.gz as attached to the v1.0 release.
+BUNDLE_SHA256=853ebdcd571c4745e508549b95c8ed1e7f81e48b74ae74bdff957d75726276be
 
 usage() {
   echo "usage: scripts/reproduce.sh [--from-bundle FILE | --gpu]" >&2
@@ -72,6 +76,15 @@ if [[ "$mode" == bundle ]]; then
     esac
   done < <(cd "$stage" && find . -mindepth 1)
   [[ -d "$stage/results" ]] || fail "the bundle holds no results/ folder"
+  # Last, it must be the published bundle, byte for byte, so the numbers rebuilt from it are
+  # the reported ones.
+  if command -v sha256sum >/dev/null; then
+    sum="$(sha256sum "$bundle")"
+  else
+    sum="$(shasum -a 256 "$bundle")"
+  fi
+  [[ "${sum%% *}" == "$BUNDLE_SHA256" ]] \
+    || fail "$bundle is not the published bundle (its SHA-256 differs); download it from the v1.0 release"
 fi
 
 command -v uv >/dev/null || { echo "reproduce: needs uv: https://docs.astral.sh/uv/" >&2; exit 1; }
