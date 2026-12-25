@@ -72,12 +72,12 @@ results/figures/   the four figures and the data behind them
 
 ## How this was built
 
-I designed and directed this project: the research question, the hypotheses, the environment
-and its held-out splits, and every design decision in DECISIONS.md. I built it with Claude Code
-as a coding and writing assistant. It wrote most of the code, which I independently reviewed,
-and it helped run the jobs and compute the analyses I asked for. I rented and ran the GPU
-sessions, hand-checked all 200 failure labels, and reached the verdict on each hypothesis
-myself. In the report, I drafted the verdicts, the summary, limitations and next steps; Claude
+I designed and directed this project: the research question, the hypotheses, the environment  
+and its held-out splits, and every design decision in DECISIONS.md. I built it with Claude Code  
+as a coding and writing assistant. With my direction, tt wrote most of the code, which I independently
+reviewed, and it helped run the jobs and compute the analyses I asked for. I rented and ran the GPU  
+sessions, hand-checked all 200 failure labels, and reached the verdict on each hypothesis  
+myself. In the report, I drafted the verdicts, the summary, limitations and next steps; Claude  
 helped refine it, and I reviewed every section.
 
 ## License
