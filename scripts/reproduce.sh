@@ -44,10 +44,32 @@ esac
 
 say() { echo "reproduce: $*"; }
 
-if [[ "$mode" == bundle ]] && compgen -G "results/*/metrics.json" >/dev/null; then
-  echo "reproduce: results/ already holds model outputs; unpack the bundle in a fresh clone" >&2
-  exit 1
+fail() { echo "reproduce: $*" >&2; exit 1; }
+
+# A bundle may come from anywhere, so it is unpacked into a scratch folder and checked first:
+# only plain files, only model outputs and training logs (nothing that could replace code the
+# script then runs), and only plain names. It is copied into place after the data check.
+stage=""
+if [[ "$mode" == bundle ]]; then
+  compgen -G "results/*/metrics.json" >/dev/null \
+    && fail "results/ already holds model outputs; unpack the bundle in a fresh clone"
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+  tar xzf "$bundle" -C "$stage" --exclude 'results/compare' --exclude 'results/figures' \
+    --exclude 'results/failures' --exclude '*.tar.gz' || fail "could not unpack $bundle"
+  odd="$(find "$stage" ! -type f ! -type d -print -quit)"
+  [[ -z "$odd" ]] || fail "the bundle holds a link or special file: ${odd#"$stage"/}"
+  while IFS= read -r path; do
+    [[ "$path" =~ ^\./[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$path" != *..* ]] \
+      || fail "the bundle holds an unexpected file name: $path"
+    case "$path" in
+      ./results/* | ./logs/* | ./runs/*/log_history.json | ./runs/*/run.json) ;;
+      *) fail "the bundle holds a file outside results/, logs/ and training logs: $path" ;;
+    esac
+  done < <(cd "$stage" && find . -type f)
+  [[ -d "$stage/results" ]] || fail "the bundle holds no results/ folder"
 fi
+
 command -v uv >/dev/null || { echo "reproduce: needs uv: https://docs.astral.sh/uv/" >&2; exit 1; }
 
 say "installing the pinned packages"
@@ -65,16 +87,23 @@ fi
 say "data matches the committed dataset card"
 
 if [[ "$mode" == bundle ]]; then
-  say "unpacking $bundle"
-  # Only the model outputs and training logs: the tables and figures are rebuilt below, and
-  # the committed figures stay in place to compare against.
-  tar xzf "$bundle" --exclude 'results/compare' --exclude 'results/figures' \
-    --exclude 'results/failures' --exclude '*.tar.gz'
+  say "copying the checked bundle into place"
+  # The tables and figures were left out of it: they are rebuilt below, and the committed
+  # figures stay in place to compare against.
+  for dir in results logs runs; do
+    if [[ -d "$stage/$dir" ]]; then
+      mkdir -p "$dir"
+      cp -R "$stage/$dir/." "$dir/"
+    fi
+  done
   n=0
   while IFS= read -r rows; do
     run="${rows#results/}" && run="${run%/*}"
     split="$(basename "$rows" .jsonl)"
-    make eval RUN="$run" SPLIT="$split" RESCORE=1 FINAL=1 >/dev/null
+    [[ "$run" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$run" != *..* && "$split" =~ ^test_[a-z_]+$ ]] \
+      || fail "unexpected result path: $rows"
+    uv run python -m eval.run_eval --config configs/eval.yaml --split "$split" --run "$run" \
+      --rescore --final >/dev/null
     n=$((n + 1))
   done < <(find results -mindepth 2 -name 'test_*.jsonl' | sort)
   (( n > 0 )) || { echo "reproduce: the bundle holds no test results" >&2; exit 1; }
