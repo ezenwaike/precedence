@@ -4,7 +4,8 @@
 2. Length scaling: accuracy against rule count (2 to 12), trained range shaded.
 3. Training dynamics: GRPO reward components and greedy val accuracy by step,
    mean across seeds with a min-max band.
-4. Hacking monitor: completion length and the share of each predicted decision by step.
+4. Hacking monitor: completion length and the share of each predicted decision by step,
+   one row per seed.
 
 Each figure is saved as a PNG with a CSV of exactly the numbers drawn beside it, so every
 value is readable without relying on color. Reads configs/compare.yaml.
@@ -315,34 +316,44 @@ def dynamics(config: dict[str, Any], out: Path) -> Path:
 
 
 def monitor(config: dict[str, Any], out: Path, cap: int = 512, alert: float = 0.6) -> Path:
+    """One row per seed, not a mean: a seed whose behavior drifts away from the others (for
+    example, one that stops writing reasoning) would vanish into an average."""
     runs, histories = _histories(config)
-    fig, (left, right) = plt.subplots(1, 2, figsize=(7.2, 3.4))
-    steps, values = _series(histories, "completions/mean_length")
-    _band_line(left, steps, values, SERIES[0], None)
-    rows = [["completion_tokens", "mean", s, *v] for s, v in zip(steps, values.T, strict=True)]
-    _reference(left, cap, f"limit {cap}")
-    left.set_ylim(0, cap * 1.1)
-    left.set_title("Mean completion length (tokens)", fontsize=9, loc="left", color=INK)
-    left.set_xlabel("Step")
-    _style(left, percent=False)
-    ends = []
-    for j, d in enumerate(DECISIONS):
-        steps, values = _series(histories, f"monitor/pred_share/{d}")
-        _band_line(right, steps, values, SERIES[j], d)
-        ends.append((steps[-1], values.mean(axis=0)[-1], d))
+    fig, axes = plt.subplots(
+        len(runs), 2, figsize=(7.2, 2.5 * len(runs) + 0.9), sharex=True, squeeze=False
+    )
+    length_steps, lengths = _series(histories, "completions/mean_length")
+    rows = [
+        ["completion_tokens", "mean", s, *v] for s, v in zip(length_steps, lengths.T, strict=True)
+    ]
+    shares = {d: _series(histories, f"monitor/pred_share/{d}") for d in DECISIONS}
+    for d, (steps, values) in shares.items():
         rows += [["pred_share", d, s, *v] for s, v in zip(steps, values.T, strict=True)]
-    _reference(right, alert, f"alert {alert:.0%}")
-    right.set_ylim(0, 1.05)
-    right.set_title("Share of each predicted decision", fontsize=9, loc="left", color=INK)
-    right.set_xlabel("Step")
-    _style(right)
-    right.legend(frameon=False, fontsize=7.5, loc="upper right", ncol=2)
+
+    for i, run in enumerate(runs):
+        left, right = axes[i]
+        left.plot(length_steps, lengths[i], color=INK, linewidth=LINE_W, zorder=2)
+        _reference(left, cap, f"limit {cap}")
+        left.set_ylim(0, cap * 1.1)
+        left.set_title(f"{run}: mean completion length (tokens)", fontsize=9, loc="left", color=INK)
+        _style(left, percent=False)
+        for j, (d, (steps, values)) in enumerate(shares.items()):
+            right.plot(steps, values[i], color=SERIES[j], linewidth=LINE_W, label=d, zorder=2)
+        _reference(right, alert, f"alert {alert:.0%}")
+        right.set_ylim(0, 1.05)
+        right.set_title(
+            f"{run}: share of each predicted decision", fontsize=9, loc="left", color=INK
+        )
+        _style(right)
+    axes[0][1].legend(frameon=False, fontsize=7.5, loc="upper right", ncol=2)
+    for ax in axes[-1]:
+        ax.set_xlabel("Step")
     _title(
         fig,
         "Hacking monitor during GRPO",
-        f"Mean of {len(runs)} seeds with min-max band. Collapse would push one share past 60%.",
+        "One row per seed. Collapse would push one share past 60%.",
     )
-    fig.subplots_adjust(top=0.76, wspace=0.35)
+    fig.subplots_adjust(top=1 - 1.0 / fig.get_figheight(), hspace=0.35, wspace=0.35)
     return _save(fig, out, "fig4_hacking_monitor", ["panel", "series", "step", *runs], rows)
 
 
