@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Synthetic RL environment: a small LLM decides transactions under a generated policy, scored by a deterministic rules engine."
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "matplotlib>=3.9",
     "numpy>=1.26",
     "pydantic>=2.7",
     "pyyaml>=6",
