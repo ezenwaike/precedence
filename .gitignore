@@ -15,7 +15,8 @@ dist/
 data/*
 !data/DATASET_CARD.md
 runs/
-results/
+results/*
+!results/figures/
 logs/
 final_bundle.tar.gz
 wandb/
