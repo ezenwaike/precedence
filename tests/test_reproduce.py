@@ -64,9 +64,11 @@ GOOD = {"results/run/test_id.jsonl": "{}\n", "runs/run/log_history.json": "[]"}
 @pytest.mark.parametrize(
     ("files", "links", "message"),
     [
-        (GOOD | {"Makefile": "eval:\n\ttouch pwned\n"}, None, "outside results/"),
-        (GOOD | {"eval/run_eval.py": "print(1)"}, None, "outside results/"),
-        (GOOD | {"results/a;b/test_id.jsonl": "{}"}, None, "unexpected file name"),
+        (GOOD | {"Makefile": "eval:\n\ttouch pwned\n"}, None, "not a saved result"),
+        (GOOD | {"eval/run_eval.py": "print(1)"}, None, "not a saved result"),
+        (GOOD | {"results/run/evil.sh": "rm -rf ~"}, None, "not a saved result"),
+        (GOOD | {"results/.git/config": "[core]"}, None, "hidden file or folder"),
+        (GOOD | {"results/a;b/test_id.jsonl": "{}"}, None, "unexpected name"),
         (GOOD, {"results/link": "../../Makefile"}, "link or special file"),
         ({"runs/run/log_history.json": "[]"}, None, "no results/ folder"),
     ],

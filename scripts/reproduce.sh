@@ -47,8 +47,9 @@ say() { echo "reproduce: $*"; }
 fail() { echo "reproduce: $*" >&2; exit 1; }
 
 # A bundle may come from anywhere, so it is unpacked into a scratch folder and checked first:
-# only plain files, only model outputs and training logs (nothing that could replace code the
-# script then runs), and only plain names. It is copied into place after the data check.
+# only plain files and folders with plain, visible names, and only saved results (.json and
+# .jsonl under results/) and the two training logs of each run. Nothing else, so nothing that
+# could replace code the script then runs. It is copied into place after the data check.
 stage=""
 if [[ "$mode" == bundle ]]; then
   compgen -G "results/*/metrics.json" >/dev/null \
@@ -56,17 +57,20 @@ if [[ "$mode" == bundle ]]; then
   stage="$(mktemp -d)"
   trap 'rm -rf "$stage"' EXIT
   tar xzf "$bundle" -C "$stage" --exclude 'results/compare' --exclude 'results/figures' \
-    --exclude 'results/failures' --exclude '*.tar.gz' || fail "could not unpack $bundle"
+    --exclude 'results/failures' --exclude 'logs' --exclude '*.tar.gz' \
+    || fail "could not unpack $bundle"
   odd="$(find "$stage" ! -type f ! -type d -print -quit)"
   [[ -z "$odd" ]] || fail "the bundle holds a link or special file: ${odd#"$stage"/}"
   while IFS= read -r path; do
     [[ "$path" =~ ^\./[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$path" != *..* ]] \
-      || fail "the bundle holds an unexpected file name: $path"
+      || fail "the bundle holds an unexpected name: $path"
+    [[ "$path" != */.* ]] || fail "the bundle holds a hidden file or folder: $path"
+    [[ -d "$stage/$path" ]] && continue
     case "$path" in
-      ./results/* | ./logs/* | ./runs/*/log_history.json | ./runs/*/run.json) ;;
-      *) fail "the bundle holds a file outside results/, logs/ and training logs: $path" ;;
+      ./results/*.json | ./results/*.jsonl | ./runs/*/log_history.json | ./runs/*/run.json) ;;
+      *) fail "the bundle holds a file that is not a saved result or training log: $path" ;;
     esac
-  done < <(cd "$stage" && find . -type f)
+  done < <(cd "$stage" && find . -mindepth 1)
   [[ -d "$stage/results" ]] || fail "the bundle holds no results/ folder"
 fi
 
@@ -90,7 +94,7 @@ if [[ "$mode" == bundle ]]; then
   say "copying the checked bundle into place"
   # The tables and figures were left out of it: they are rebuilt below, and the committed
   # figures stay in place to compare against.
-  for dir in results logs runs; do
+  for dir in results runs; do
     if [[ -d "$stage/$dir" ]]; then
       mkdir -p "$dir"
       cp -R "$stage/$dir/." "$dir/"
