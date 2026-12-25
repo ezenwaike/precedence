@@ -1,0 +1,16 @@
+# Lint, tests and the data check on every push and pull request: the same checks as
+# scripts/reproduce.sh with no option. No GPU packages are installed.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: scripts/reproduce.sh
