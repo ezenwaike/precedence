@@ -16,6 +16,8 @@ data/*
 !data/DATASET_CARD.md
 runs/
 results/
+logs/
+final_bundle.tar.gz
 wandb/
 trackio/
 

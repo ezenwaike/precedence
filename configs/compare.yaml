@@ -25,7 +25,13 @@ dynamics_condition: B3            # whose training logs figures 3 and 4 show
 # Paired comparisons on the same test items, first minus second.
 head_to_head:
   - [B3, B2]   # H2: GRPO vs SFT
-  - [B3, B0]   # H1: GRPO vs the base model
+  - [B3, B0]   # H1: GRPO vs the base model, as officially scored
+  - [B3, B1]   # H1 vs 3-shot: zero-shot fails on the answer format alone (no val answer
+               # parsed), so a win over B0 is automatic; B1 reads the format every time
+
+# Base runs that also get a lenient reading: the decision taken from a JSON answer even
+# without <answer> tags (make lenient). Labeled, never an official score: see eval/lenient.py.
+lenient_runs: [Qwen2.5-1.5B-Instruct-0shot]
 
 bootstrap:
   resamples: 1000
